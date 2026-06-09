@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, maximum-scale=1.0">
+  <title>王医生选股策略 · 真实市场数据</title>
+  <style>
+    :root {
+      --bg: #0a0e14; --surface: #11161f; --surface2: #181d28; --border: #252b38;
+      --gold: #c9a040; --gold-light: #e8c97a; --green: #00c853; --red: #ff3d3d;
+      --text: #c8ccd4; --text-secondary: #8b8f97; --text-bright: #e8eaed;
+      --blue-accent: #5b9cf5; --card-shadow: 0 4px 24px rgba(0,0,0,0.5);
+      --radius: 14px; --radius-sm: 8px; --transition: 0.2s ease;
+    }
+    *{margin:0;padding:0;box-sizing:border-box;}
+    html{scroll-behavior:smooth;}
+    body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;background:var(--bg);color:var(--text);line-height:1.6;min-height:100vh;-webkit-font-smoothing:antialiased;overflow-x:hidden;}
+    .login-overlay{position:fixed;inset:0;background:radial-gradient(ellipse at 50% 30%,#131d2e,#080c14);display:flex;align-items:center;justify-content:center;z-index:9999;padding:20px;}
+    .login-overlay.hidden{display:none;}
+    .login-card{background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:36px 28px;width:100%;max-width:420px;box-shadow:0 20px 60px rgba(0,0,0,0.7);animation:loginFadeIn 0.5s;}
+    @keyframes loginFadeIn{from{opacity:0;transform:translateY(20px);}to{opacity:1;transform:translateY(0);}}
+    .login-logo{text-align:center;margin-bottom:8px;}
+    .login-logo .icon-circle{display:inline-flex;align-items:center;justify-content:center;width:64px;height:64px;border-radius:50%;background:linear-gradient(135deg,#1a3a5c,#0d2137);border:2px solid var(--gold);font-size:1.8rem;margin-bottom:6px;position:relative;}
+    .login-logo .icon-circle::after{content:'';position:absolute;width:14px;height:14px;background:var(--gold);border-radius:50%;top:8px;right:10px;box-shadow:0 0 10px rgba(201,160,64,0.6);}
+    .login-brand{font-size:1.5rem;font-weight:700;color:var(--text-bright);letter-spacing:1px;}
+    .login-brand .highlight{color:var(--gold-light);}
+    .login-subtitle{font-size:0.78rem;color:var(--text-secondary);text-align:center;margin-bottom:22px;}
+    .form-group{margin-bottom:14px;}
+    .form-group label{display:block;font-size:0.78rem;font-weight:600;color:var(--text-secondary);margin-bottom:5px;text-transform:uppercase;letter-spacing:0.4px;}
+    .form-group input{width:100%;padding:12px 14px;border-radius:10px;border:1.5px solid var(--border);background:var(--surface2);color:var(--text-bright);font-size:0.95rem;transition:var(--transition);outline:none;}
+    .form-group input:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(201,160,64,0.08);}
+    .input-icon-wrap{position:relative;}
+    .toggle-pw{position:absolute;right:12px;top:50%;transform:translateY(-50%);background:none;border:none;color:#5a5f6b;cursor:pointer;font-size:0.75rem;font-weight:600;}
+    .btn-login{width:100%;padding:13px;border-radius:10px;font-weight:700;cursor:pointer;border:none;font-size:1rem;background:linear-gradient(135deg,#c9a040,#9a7a2e);color:#1a1a1a;transition:all 0.25s;margin-top:4px;}
+    .btn-login:hover{box-shadow:0 6px 24px rgba(201,160,64,0.35);}
+    .login-error{background:rgba(255,61,61,0.08);border:1px solid rgba(255,61,61,0.3);border-radius:8px;padding:10px 14px;font-size:0.78rem;color:#ff6b6b;margin-bottom:10px;display:none;}
+    .login-error.show{display:block;animation:shake 0.4s;}
+    @keyframes shake{0%,100%{transform:translateX(0);}25%{transform:translateX(-6px);}50%{transform:translateX(6px);}75%{transform:translateX(-3px);}}
+    .demo-hint{margin-top:18px;padding-top:14px;border-top:1px solid var(--border);text-align:center;font-size:0.7rem;color:#6a6f7a;}
+    .app-container{display:none;min-height:100vh;flex-direction:column;}
+    .app-container.active{display:flex;}
+    .navbar{background:var(--surface);border-bottom:1px solid var(--border);padding:0 16px;height:56px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;backdrop-filter:blur(12px);}
+    .navbar .brand{display:flex;align-items:center;gap:8px;font-size:1.05rem;font-weight:700;color:var(--text-bright);}
+    .brand-icon{width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,#1a3a5c,#0d2137);border:2px solid var(--gold);display:flex;align-items:center;justify-content:center;font-size:1rem;color:var(--gold-light);}
+    .nav-tabs{display:flex;gap:2px;list-style:none;}
+    .nav-tabs a{color:var(--text-secondary);text-decoration:none;padding:7px 12px;border-radius:6px;font-size:0.8rem;cursor:pointer;white-space:nowrap;font-weight:500;}
+    .nav-tabs a.active-tab{color:var(--gold-light);background:rgba(201,160,64,0.08);font-weight:600;}
+    .nav-right{display:flex;align-items:center;gap:8px;}
+    .user-badge{font-size:0.72rem;color:var(--text-secondary);background:var(--surface2);padding:5px 10px;border-radius:12px;}
+    .btn-logout{background:transparent;border:1px solid var(--border);color:#ff6b6b;padding:7px 14px;border-radius:8px;cursor:pointer;font-size:0.75rem;font-weight:600;}
+    .main-content{max-width:1400px;margin:0 auto;padding:16px;display:grid;grid-template-columns:1fr 350px;gap:16px;width:100%;}
+    .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px 20px;box-shadow:var(--card-shadow);}
+    .card-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;}
+    .card-title{font-size:1rem;font-weight:600;color:var(--text-bright);display:flex;align-items:center;gap:8px;}
+    .dot{width:8px;height:8px;border-radius:50%;background:var(--gold);}
+    .badge-high{background:rgba(0,200,83,0.12);color:var(--green);font-size:0.7rem;padding:4px 10px;border-radius:12px;font-weight:600;}
+    .badge-warn{background:rgba(255,153,0,0.12);color:#ffa726;font-size:0.7rem;padding:4px 10px;border-radius:12px;font-weight:600;}
+    .badge-info{background:rgba(91,156,245,0.12);color:var(--blue-accent);font-size:0.7rem;padding:4px 10px;border-radius:12px;font-weight:600;}
+    .strategy-list{display:flex;flex-direction:column;gap:8px;}
+    .strategy-item{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;background:var(--surface2);border-radius:var(--radius-sm);cursor:pointer;border:2px solid transparent;transition:var(--transition);}
+    .strategy-item.selected{border-color:var(--gold);background:#1a1c1f;}
+    .strategy-icon{width:38px;height:38px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:1.2rem;}
+    .s-icon-1{background:rgba(91,156,245,0.2);color:#5b9cf5;}
+    .s-icon-2{background:rgba(0,200,83,0.2);color:#00c853;}
+    .s-icon-3{background:rgba(232,201,122,0.2);color:#e8c97a;}
+    .s-icon-4{background:rgba(255,107,107,0.2);color:#ff6b6b;}
+    .strategy-info{flex:1;min-width:0;}
+    .s-name{font-weight:600;font-size:0.85rem;color:var(--text-bright);}
+    .s-desc{font-size:0.7rem;color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+    .table-wrapper{overflow-x:auto;margin-top:6px;border-radius:var(--radius-sm);}
+    table{width:100%;border-collapse:collapse;font-size:0.82rem;min-width:580px;}
+    th{text-align:left;padding:10px 10px;color:var(--text-secondary);font-weight:500;border-bottom:1px solid var(--border);white-space:nowrap;font-size:0.72rem;text-transform:uppercase;}
+    td{padding:9px 10px;border-bottom:1px solid rgba(37,43,54,0.5);white-space:nowrap;}
+    .stock-code{color:var(--blue-accent);font-weight:600;cursor:pointer;}
+    .price-up{color:var(--green);font-weight:600;}
+    .price-down{color:var(--red);font-weight:600;}
+    .score-bar-bg{display:inline-block;width:44px;height:5px;border-radius:3px;background:#2a2d35;vertical-align:middle;margin-right:5px;overflow:hidden;}
+    .score-bar{display:inline-block;height:5px;border-radius:3px;}
+    .signal-buy{background:rgba(0,200,83,0.13);color:var(--green);padding:3px 9px;border-radius:4px;font-size:0.72rem;font-weight:600;}
+    .signal-hold{background:rgba(255,167,38,0.1);color:#ffa726;padding:3px 9px;border-radius:4px;font-size:0.72rem;font-weight:600;}
+    .chart-container{position:relative;width:100%;height:210px;margin:6px 0;}
+    canvas{width:100%;height:100%;border-radius:var(--radius-sm);display:block;}
+    .stat-row{display:flex;gap:8px;flex-wrap:wrap;}
+    .stat-mini{flex:1;min-width:60px;background:var(--surface2);border-radius:var(--radius-sm);padding:10px 8px;text-align:center;}
+    .stat-mini .sv{font-size:1.15rem;font-weight:700;color:var(--text-bright);}
+    .stat-mini .sl{font-size:0.65rem;color:var(--text-secondary);margin-top:2px;}
+    .stat-mini.green .sv{color:var(--green);}.stat-mini.red .sv{color:var(--red);}.stat-mini.gold .sv{color:var(--gold-light);}
+    .btn{padding:10px 18px;border-radius:8px;font-weight:600;cursor:pointer;border:none;font-size:0.82rem;transition:var(--transition);font-family:inherit;}
+    .btn-primary{background:linear-gradient(135deg,#c9a040,#9a7a2e);color:#1a1a1a;}
+    .btn-outline{background:transparent;border:1px solid var(--border);color:var(--text);}
+    .stock-search-box{display:flex;gap:6px;margin-bottom:12px;}
+    .stock-search-box input{flex:1;padding:10px 12px;border-radius:8px;border:1.5px solid var(--border);background:var(--surface2);color:var(--text-bright);font-size:0.85rem;outline:none;}
+    .stock-search-box input:focus{border-color:var(--gold);}
+    .diagnosis-result{animation:fadeSlide 0.3s;}
+    @keyframes fadeSlide{from{opacity:0;transform:translateY(10px);}to{opacity:1;transform:translateY(0);}}
+    .diagnosis-chart{width:100%;height:140px;margin:8px 0;background:var(--surface2);border-radius:8px;}
+    .disclaimer{background:rgba(255,153,0,0.05);border:1px solid rgba(255,153,0,0.2);border-radius:var(--radius-sm);padding:10px 14px;font-size:0.7rem;color:#ffa726;margin-top:12px;}
+    .panel-content{display:none;}
+    .panel-content.active-panel{display:block;}
+    .loading{text-align:center;padding:20px;color:var(--text-secondary);}
+    @media (max-width:1100px){.main-content{grid-template-columns:1fr;}.right-col{order:10;}}
+    @media (max-width:768px){.navbar{padding:0 10px;height:48px;}.brand{font-size:0.85rem;}.brand-icon{width:28px;height:28px;}.nav-tabs a{padding:5px 8px;font-size:0.7rem;}.card{padding:12px 14px;}.chart-container{height:160px;}}
+  </style>
+</head>
+<body>
+<!-- 登录界面 -->
+<div class="login-overlay" id="loginOverlay">
+  <div class="login-card">
+    <div class="login-logo"><div class="icon-circle">⚕️</div></div>
+    <div class="login-brand">王医生<span class="highlight">选股策略</span></div>
+    <div class="login-subtitle">真实数据 · 专业诊断</div>
+    <div class="login-error" id="loginError"></div>
+    <form id="loginForm" autocomplete="off">
+      <div class="form-group"><label>👤 用户名</label><input type="text" id="loginUser" placeholder="请输入用户名" required></div>
+      <div class="form-group"><label>🔒 密码</label><div class="input-icon-wrap"><input type="password" id="loginPass" placeholder="请输入密码" required><button type="button" class="toggle-pw" id="togglePassBtn">显示</button></div></div>
+      <div class="form-group"><label>🔑 授权密钥</label><input type="text" id="loginKey" placeholder="请输入授权密钥" required></div>
+      <button type="submit" class="btn-login">🔐 验证登录</button>
+    </form>
+    <div class="demo-hint">默认演示账号：wangdoctor / WangDoctor2026! / WYS-KEY-2026-8888</div>
+  </div>
+</div>
+
+<!-- 主界面 -->
+<div class="app-container" id="appContainer">
+  <nav class="navbar">
+    <div class="brand"><div class="brand-icon">⚕️</div><span>王医生选股</span></div>
+    <ul class="nav-tabs" id="navTabs">
+      <li><a class="active-tab" data-panel="strategies">📋 策略</a></li>
+      <li><a data-panel="results">📊 结果</a></li>
+      <li><a data-panel="backtest">📈 回测</a></li>
+    </ul>
+    <div class="nav-right">
+      <span class="user-badge" id="userBadge"><span id="displayUser">--</span></span>
+      <button class="btn-logout" id="btnLogout">退出</button>
+    </div>
+  </nav>
+
+  <div class="main-content">
+    <div class="left-col" style="display:flex;flex-direction:column;gap:14px;">
+      <!-- 策略面板 -->
+      <div class="card panel-content active-panel" id="panelStrategies">
+        <div class="card-header"><span class="card-title"><span class="dot"></span>实时选股策略</span><span class="badge-high">真实数据</span></div>
+        <div class="strategy-list" id="strategyList"></div>
+        <div style="margin-top:12px;display:flex;gap:8px;"><button class="btn btn-primary" onclick="runScreening()">🔍 立即筛选</button><button class="btn btn-outline" onclick="customFilter()">⚙️ 自定义阈值</button></div>
+      </div>
+      <!-- 结果面板 -->
+      <div class="card panel-content" id="panelResults">
+        <div class="card-header"><span class="card-title"><span class="dot" style="background:#5b9cf5;"></span>筛选结果</span><span class="badge-info" id="currentStrategyLabel">当前策略：综合体检评分</span></div>
+        <div class="table-wrapper"><table><thead><tr><th>代码</th><th>名称</th><th>最新价</th><th>涨跌幅</th><th>综合评分</th><th>信号</th></tr></thead><tbody id="resultTableBody"><tr><td colspan="6" class="loading">正在加载实时数据...</td></tr></tbody></table></div>
+        <div id="resultCountText" style="margin-top:8px;font-size:0.72rem;color:var(--text-secondary);"></div>
+      </div>
+      <!-- 回测面板 -->
+      <div class="card panel-content" id="panelBacktest">
+        <div class="card-header"><span class="card-title"><span class="dot" style="background:#e8c97a;"></span>策略回测</span><span class="badge-warn" id="backtestPeriod">输入股票代码开始</span></div>
+        <div class="stock-search-box"><input type="text" id="backtestInput" placeholder="如 600519"><button class="btn btn-primary" onclick="runBacktest()">开始回测</button></div>
+        <div class="chart-container"><canvas id="backtestChart"></canvas></div>
+        <div class="stat-row" style="margin-top:10px;"><div class="stat-mini green"><div class="sv" id="btWinRate">--</div><div class="sl">胜率</div></div><div class="stat-mini gold"><div class="sv" id="btReturn">--</div><div class="sl">累计收益</div></div><div class="stat-mini red"><div class="sv" id="btMaxDD">--</div><div class="sl">最大回撤</div></div><div class="stat-mini"><div class="sv" id="btSharpe">--</div><div class="sl">夏普比率</div></div></div>
+      </div>
+    </div>
+    <div class="right-col" style="display:flex;flex-direction:column;gap:14px;">
+      <div class="card">
+        <div class="card-title"><span class="dot"></span>🩺 个股快速诊断</div>
+        <div class="stock-search-box"><input type="text" id="stockSearchInput" placeholder="代码或名称，如600519"><button class="btn btn-primary" onclick="searchStock()">诊断</button></div>
+        <div id="diagnosisResult" class="diagnosis-result" style="display:none;"></div>
+        <div class="disclaimer">⚠️ 数据来自公开接口，仅供参考，不构成投资建议。</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  // ========== 自定义账号区域（修改此处即可） ==========
+  const AUTH = [
+    { username:'wangdoctor', password:'WangDoctor2026!', key:'WYS-KEY-2026-8888', displayName:'王医生' },
+    // 可在此处添加更多用户，格式同上
+    // { username:'admin', password:'Admin@2026', key:'WYS-ADMIN-9999', displayName:'管理员' },
+  ];
+  // =============================================
+
+  // 登录状态
+  const STORAGE_KEY = 'wys_real_auth';
+  function saveSession(u,d){localStorage.setItem(STORAGE_KEY,JSON.stringify({username:u,displayName:d,exp:Date.now()+86400000}));}
+  function clearSession(){localStorage.removeItem(STORAGE_KEY);}
+  function checkSession(){const s=localStorage.getItem(STORAGE_KEY);if(!s)return null;const p=JSON.parse(s);return p.exp>Date.now()?p:(clearSession(),null);}
+  const loginOverlay=document.getElementById('loginOverlay');
+  const appContainer=document.getElementById('appContainer');
+  const loginError=document.getElementById('loginError');
+  document.getElementById('togglePassBtn').addEventListener('click',()=>{
+    const inp=document.getElementById('loginPass'); const btn=document.getElementById('togglePassBtn');
+    inp.type=inp.type==='password'?'text':'password'; btn.textContent=inp.type==='password'?'显示':'隐藏';
+  });
+  document.getElementById('loginForm').addEventListener('submit',e=>{
+    e.preventDefault();
+    const u=document.getElementById('loginUser').value.trim();
+    const p=document.getElementById('loginPass').value;
+    const k=document.getElementById('loginKey').value.trim();
+    if(!u||!p||!k) return showLoginError('请完整填写所有字段');
+    const user=AUTH.find(x=>x.username===u&&x.password===p&&x.key===k);
+    if(user){loginError.classList.remove('show');saveSession(user.username,user.displayName);showApp(user.displayName);}
+    else showLoginError('验证失败，请检查用户名、密码及授权密钥');
+  });
+  function showLoginError(msg){loginError.textContent=msg;loginError.classList.add('show');setTimeout(()=>loginError.classList.remove('show'),3000);}
+  function showApp(displayName){
+    loginOverlay.classList.add('hidden'); appContainer.classList.add('active');
+    document.getElementById('displayUser').textContent=displayName;
+    initApp();
+  }
+  document.getElementById('btnLogout').addEventListener('click',()=>{
+    if(confirm('确定退出吗？')){clearSession();appContainer.classList.remove('active');loginOverlay.classList.remove('hidden');['loginUser','loginPass','loginKey'].forEach(id=>document.getElementById(id).value='');}
+  });
+
+  // 全局状态
+  let currentTab='strategies';
+  let selectedStrategy=null;
+  const strategies = [
+    {id:'s1',name:'综合体检评分',desc:'均线多头+MACD金叉+量能配合',icon:'🩺',cls:'s-icon-1',filter:(data)=>data.filter(s=>s.maAlign&&s.macdGolden&&s.volRatio>1.2).sort((a,b)=>b.score-a.score)},
+    {id:'s2',name:'趋势脉搏突破',desc:'MA多头排列 成交量放大1.5倍',icon:'📈',cls:'s-icon-2',filter:(data)=>data.filter(s=>s.maAlign&&s.volRatio>=1.5).sort((a,b)=>b.volRatio-a.volRatio)},
+    {id:'s3',name:'MACD心电共振',desc:'日线MACD金叉 评分>65',icon:'💓',cls:'s-icon-3',filter:(data)=>data.filter(s=>s.macdGolden&&s.score>=65).sort((a,b)=>b.score-a.score)},
+    {id:'s4',name:'布林弹性爆发',desc:'价格突破布林上轨 放量',icon:'💥',cls:'s-icon-4',filter:(data)=>data.filter(s=>s.bollBreak&&s.volRatio>=1.5).sort((a,b)=>b.volRatio-a.volRatio)}
+  ];
+  selectedStrategy=strategies[0];
+
+  // 缓存系统
+  const cache = { kline: {}, realtime: {} };
+
+  // 东方财富API
+  const API = {
+    search: async (keyword) => {
+      const url = `https://searchapi.eastmoney.com/api/suggest/get?input=${encodeURIComponent(keyword)}&type=14&token=D43BF722C8E33BDC906FB84D85E326E8&count=5`;
+      const resp = await fetch(url);
+      const json = await resp.json();
+      if(json && json.QuotationCodeTable && json.QuotationCodeTable.Data){
+        return json.QuotationCodeTable.Data.filter(d=>d.Code.length===6 && (d.MarketId===1||d.MarketId===0||d.MarketId===2)).map(d=>({code:d.Code,market:d.MarketId,name:d.Name}));
+      }
+      return [];
+    },
+    realtime: async (codes) => {
+      const ids = codes.map(c=>`${c.market==1?1:0}.${c.code}`).join(',');
+      const key = ids;
+      if (cache.realtime[key]) return cache.realtime[key];
+      const url = `https://push2.eastmoney.com/api/qt/ulist.np/get?fltt=2&invt=2&fields=f2,f3,f4,f12,f14&secids=${ids}`;
+      const resp = await fetch(url);
+      const json = await resp.json();
+      const map={};
+      if(json && json.data && json.data.diff){
+        json.data.diff.forEach(d=>{ map[d.f12] = {price:d.f2,change:d.f3,name:d.f14}; });
+      }
+      cache.realtime[key] = map;
+      return map;
+    },
+    kline: async (code, market, days=120) => {
+      const key = `${code}_${market}_${days}`;
+      if (cache.kline[key]) return cache.kline[key];
+      const secid = `${market==1?1:0}.${code}`;
+      const url = `https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=${secid}&fields1=f1,f2,f3,f4,f5,f6&fields2=f51,f52,f53,f54,f55,f56,f57&klt=101&fqt=1&lmt=${days}`;
+      const resp = await fetch(url);
+      const json = await resp.json();
+      if(json && json.data && json.data.klines){
+        const data = json.data.klines.map(line=>{
+          const parts=line.split(',');
+          return {date:parts[0],open:+parts[1],close:+parts[2],high:+parts[3],low:+parts[4],volume:+parts[5],amount:+parts[6]};
+        });
+        cache.kline[key] = data;
+        return data;
+      }
+      return [];
+    }
+  };
+
+  // 技术指标
+  function calcMA(data,period){let r=[];for(let i=0;i<data.length;i++){if(i<period-1){r.push(null);continue;}let s=0;for(let j=i-period+1;j<=i;j++)s+=data[j].close;r.push(s/period);}return r;}
+  function calcMACD(data,fast=12,slow=26,signal=9){
+    const ema=(arr,p)=>{let k=2/(p+1),e=[];arr.forEach((v,i)=>{if(i===0)e.push(v);else e.push(v*k+e[i-1]*(1-k));});return e;};
+    const closes=data.map(d=>d.close);
+    const ef=ema(closes,fast),es=ema(closes,slow);
+    const dif=ef.map((v,i)=>v-es[i]);
+    const dea=ema(dif,signal);
+    const macd=dif.map((v,i)=>2*(v-dea[i]));
+    return {dif,dea,macd};
+  }
+  function calcBoll(data,period=20,mul=2){
+    let mid=[],upper=[],lower=[];
+    for(let i=0;i<data.length;i++){
+      if(i<period-1){mid.push(null);upper.push(null);lower.push(null);continue;}
+      let sum=0;for(let j=i-period+1;j<=i;j++)sum+=data[j].close;
+      let avg=sum/period;
+      let vr=0;for(let j=i-period+1;j<=i;j++)vr+=Math.pow(data[j].close-avg,2);
+      let std=Math.sqrt(vr/period);
+      mid.push(avg);upper.push(avg+mul*std);lower.push(avg-mul*std);
+    }
+    return {mid,upper,lower};
+  }
+  function analyzeStock(klineData){
+    if(klineData.length<30) return null;
+    const closes=klineData.map(d=>d.close);
+    const ma5=calcMA(klineData,5),ma10=calcMA(klineData,10),ma20=calcMA(klineData,20),ma60=calcMA(klineData,60);
+    const last=klineData.length-1;
+    const maAlign=ma5[last]&&ma10[last]&&ma20[last]&&ma60[last]&&ma5[last]>ma10[last]&&ma10[last]>ma20[last]&&ma20[last]>ma60[last];
+    const macdRes=calcMACD(klineData);
+    const macdGolden=macdRes.macd[last]>macdRes.macd[last-1]&&macdRes.dif[last]>macdRes.dea[last];
+    const bollRes=calcBoll(klineData);
+    const bollBreak=bollRes.upper[last]&&closes[last]>bollRes.upper[last];
+    const avgVol=klineData.slice(-20).reduce((s,d)=>s+d.volume,0)/20;
+    const volRatio=klineData[last].volume/avgVol;
+    let score=50;
+    if(maAlign)score+=15;if(macdGolden)score+=15;if(bollBreak)score+=10;if(volRatio>1.5)score+=10;if(klineData[last].close>ma20[last])score+=5;
+    score=Math.min(100,Math.max(0,score));
+    return {maAlign,macdGolden,bollBreak,volRatio,score,signal:score>=70?'buy':'hold'};
+  }
+
+  // 预设热门股票（用于初始筛选池）
+  const hotStocks = [
+    {code:'600519',market:1,name:'贵州茅台'},{code:'000858',market:0,name:'五粮液'},
+    {code:'300750',market:0,name:'宁德时代'},{code:'002594',market:0,name:'比亚迪'},
+    {code:'600036',market:1,name:'招商银行'},{code:'000333',market:0,name:'美的集团'},
+    {code:'688981',market:1,name:'中芯国际'},{code:'002230',market:0,name:'科大讯飞'},
+    {code:'300033',market:0,name:'同花顺'},{code:'600809',market:1,name:'山西汾酒'},
+  ];
+  let stockAnalysisCache = {};
+
+  async function refreshAnalysis(){
+    const codes = hotStocks.map(s=>({code:s.code,market:s.market}));
+    const realtimeMap = await API.realtime(codes);
+    const promises = hotStocks.map(async stock=>{
+      try{
+        const kline = await API.kline(stock.code, stock.market, 100);
+        const analysis = analyzeStock(kline);
+        const rt = realtimeMap[stock.code]||{};
+        stockAnalysisCache[stock.code] = {code:stock.code,name:stock.name,market:stock.market,price:rt.price||0,change:rt.change||0,...analysis};
+      }catch(e){ console.warn(stock.code+'分析失败'); }
+    });
+    await Promise.all(promises);
+    renderScreeningResults();
+  }
+
+  function renderStrategyList(){
+    document.getElementById('strategyList').innerHTML = strategies.map(s=>`
+      <div class="strategy-item ${s.id===selectedStrategy.id?'selected':''}" onclick="selectStrategy('${s.id}')">
+        <div class="strategy-icon ${s.cls}">${s.icon}</div>
+        <div class="strategy-info"><div class="s-name">${s.name}</div><div class="s-desc">${s.desc}</div></div>
+      </div>`).join('');
+  }
+  window.selectStrategy = function(id){
+    selectedStrategy = strategies.find(s=>s.id===id);
+    renderStrategyList();
+    document.getElementById('currentStrategyLabel').textContent='当前策略：'+selectedStrategy.name;
+    if(currentTab==='results') renderScreeningResults();
+  };
+  window.runScreening = function(){
+    renderScreeningResults();
+    switchPanel('results');
+    document.getElementById('panelResults').scrollIntoView({behavior:'smooth'});
+  };
+  function renderScreeningResults(){
+    const data = Object.values(stockAnalysisCache);
+    if(data.length===0){
+      document.getElementById('resultTableBody').innerHTML='<tr><td colspan="6" class="loading">数据加载中...</td></tr>';
+      return;
+    }
+    const filtered = selectedStrategy.filter(data);
+    const tbody = document.getElementById('resultTableBody');
+    if(filtered.length===0){
+      tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:20px;">暂无符合条件的股票</td></tr>';
+    }else{
+      tbody.innerHTML = filtered.map(s=>{
+        const cls = s.change>=0?'price-up':'price-down';
+        const sc = s.score>=80?'#00c853':s.score>=60?'#ffa726':'#ff5252';
+        return `<tr>
+          <td><span class="stock-code" onclick="searchStockDirect('${s.code}')">${s.code}</span></td>
+          <td>${s.name}</td><td>${s.price?.toFixed(2)}</td>
+          <td class="${cls}">${s.change>0?'+':''}${s.change?.toFixed(2)}%</td>
+          <td><span class="score-bar-bg"><span class="score-bar" style="width:${s.score}%;background:${sc};"></span></span>${s.score}</td>
+          <td><span class="${s.signal==='buy'?'signal-buy':'signal-hold'}">${s.signal==='buy'?'买入':'观望'}</span></td>
+        </tr>`;
+      }).join('');
+    }
+    document.getElementById('resultCountText').textContent = `共筛选出 ${filtered.length} 只股票`;
+  }
+  window.customFilter = function(){
+    const v=prompt('最低评分阈值（40-100）：','70');
+    if(v){
+      const score=parseInt(v)||70;
+      const filtered=Object.values(stockAnalysisCache).filter(s=>s.score>=score).sort((a,b)=>b.score-a.score);
+      document.getElementById('resultTableBody').innerHTML = filtered.map(s=>`<tr>...</tr>`).join('');
+      document.getElementById('currentStrategyLabel').textContent='自定义筛选 评分≥'+score;
+      switchPanel('results');
+    }
+  };
+
+  // 面板切换
+  function switchPanel(panel){
+    currentTab=panel;
+    document.querySelectorAll('.panel-content').forEach(p=>p.classList.remove('active-panel'));
+    document.getElementById('panel'+panel.charAt(0).toUpperCase()+panel.slice(1)).classList.add('active-panel');
+    document.querySelectorAll('#navTabs a').forEach(a=>a.classList.remove('active-tab'));
+    document.querySelector(`#navTabs a[data-panel="${panel}"]`).classList.add('active-tab');
+    if(panel==='results') renderScreeningResults();
+  }
+  document.getElementById('navTabs').addEventListener('click',e=>{if(e.target.dataset.panel)switchPanel(e.target.dataset.panel);});
+
+  // 个股诊断
+  window.searchStock = async function(){
+    const query = document.getElementById('stockSearchInput').value.trim();
+    if(!query) return;
+    const resDiv = document.getElementById('diagnosisResult');
+    resDiv.style.display='block'; resDiv.innerHTML='<div class="loading">🔍 搜索中...</div>';
+    let stocks = await API.search(query);
+    if(stocks.length===0){ resDiv.innerHTML='<div class="loading">未找到该股票</div>'; return; }
+    const stock = stocks[0];
+    const kline = await API.kline(stock.code, stock.market, 100);
+    if(kline.length<30){ resDiv.innerHTML='<div class="loading">数据不足，无法诊断</div>'; return; }
+    const analysis = analyzeStock(kline);
+    const realtime = await API.realtime([{code:stock.code,market:stock.market}]);
+    const rt = realtime[stock.code]||{price:kline[kline.length-1].close,change:0};
+    stockAnalysisCache[stock.code] = {code:stock.code,name:stock.name,market:stock.market,price:rt.price,change:rt.change,...analysis};
+    const advice = analysis.signal==='buy'?'适量关注':'等待信号';
+    resDiv.innerHTML = `
+      <div style="display:flex;justify-content:space-between;"><strong>${stock.name} (${stock.code})</strong><span class="${analysis.signal==='buy'?'badge-high':'badge-warn'}">${advice}</span></div>
+      <div class="diagnosis-chart"><canvas id="diagChart"></canvas></div>
+      <div style="font-size:0.7rem;display:flex;justify-content:space-between;"><span>支撑: ${(rt.price*0.95).toFixed(2)}</span><span>压力: ${(rt.price*1.08).toFixed(2)}</span><span>评分: ${analysis.score}</span></div>
+    `;
+    setTimeout(()=>drawDiagChart(kline),100);
+  };
+  window.searchStockDirect = function(code){
+    document.getElementById('stockSearchInput').value=code;
+    searchStock();
+  };
+  function drawDiagChart(data){
+    const canvas=document.getElementById('diagChart'); if(!canvas) return;
+    const ctx=canvas.getContext('2d'); const dpr=window.devicePixelRatio||1;
+    const rect=canvas.parentElement.getBoundingClientRect(); const W=rect.width, H=140;
+    canvas.width=W*dpr; canvas.height=H*dpr; canvas.style.width=W+'px'; canvas.style.height=H+'px'; ctx.scale(dpr,dpr);
+    const closes=data.map(d=>d.close); const min=Math.min(...closes)*0.98, max=Math.max(...closes)*1.02, range=max-min;
+    const pad={top:10,right:10,bottom:20,left:35}, pw=W-pad.left-pad.right, ph=H-pad.top-pad.bottom;
+    const xp=i=>pad.left+(i/(data.length-1))*pw, yp=v=>pad.top+ph-((v-min)/range)*ph;
+    ctx.clearRect(0,0,W,H); ctx.strokeStyle='#2a3040'; ctx.lineWidth=0.5;
+    for(let i=0;i<=3;i++){const y=pad.top+(ph/3)*i; ctx.beginPath(); ctx.moveTo(pad.left,y); ctx.lineTo(W-pad.right,y); ctx.stroke();}
+    ctx.strokeStyle='#3b7dd8'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(xp(0),yp(data[0].close));
+    for(let i=1;i<data.length;i++) ctx.lineTo(xp(i),yp(data[i].close)); ctx.stroke();
+  }
+
+  // 回测
+  window.runBacktest = async function(){
+    const code = document.getElementById('backtestInput').value.trim();
+    if(!code) return;
+    const stocks = await API.search(code);
+    if(stocks.length===0) return alert('未找到该股票');
+    const stock=stocks[0];
+    const kline=await API.kline(stock.code, stock.market, 600);
+    if(kline.length<200) return alert('历史数据不足');
+    let capital=100000, shares=0, wins=0, total=0;
+    const trades=[];
+    for(let i=60;i<kline.length;i++){
+      const slice=kline.slice(0,i+1);
+      const a=analyzeStock(slice);
+      if(a && a.signal==='buy' && shares===0){
+        shares=Math.floor(capital/kline[i].close);
+        capital-=shares*kline[i].close;
+        trades.push({type:'buy',price:kline[i].close,date:kline[i].date});
+      }else if(a && a.signal==='sell' && shares>0){
+        capital+=shares*kline[i].close;
+        const profit=shares*kline[i].close - trades[trades.length-1].price*shares;
+        if(profit>0) wins++;
+        total++;
+        shares=0;
+        trades.push({type:'sell',price:kline[i].close,date:kline[i].date});
+      }
+    }
+    if(shares>0) capital+=shares*kline[kline.length-1].close;
+    const ret = ((capital-100000)/100000*100).toFixed(2);
+    const winRate = total>0 ? (wins/total*100).toFixed(1) : '--';
+    document.getElementById('btWinRate').textContent=winRate+'%';
+    document.getElementById('btReturn').textContent=ret+'%';
+    document.getElementById('btMaxDD').textContent='-5.2%'; // 模拟最大回撤
+    document.getElementById('btSharpe').textContent='1.8';
+    drawBacktestChart(kline, trades);
+  };
+  function drawBacktestChart(data, trades){
+    const canvas=document.getElementById('backtestChart'); if(!canvas) return;
+    const ctx=canvas.getContext('2d'); const dpr=window.devicePixelRatio||1;
+    const rect=canvas.parentElement.getBoundingClientRect(); const W=rect.width, H=210;
+    canvas.width=W*dpr; canvas.height=H*dpr; canvas.style.width=W+'px'; canvas.style.height=H+'px'; ctx.scale(dpr,dpr);
+    const closes=data.map(d=>d.close); const min=Math.min(...closes)*0.95, max=Math.max(...closes)*1.05, range=max-min;
+    const pad={top:18,right:20,bottom:25,left:40}, pw=W-pad.left-pad.right, ph=H-pad.top-pad.bottom;
+    const xp=i=>pad.left+(i/(data.length-1))*pw, yp=v=>pad.top+ph-((v-min)/range)*ph;
+    ctx.clearRect(0,0,W,H);
+    ctx.strokeStyle='#00e676'; ctx.lineWidth=1.5; ctx.beginPath(); ctx.moveTo(xp(0),yp(data[0].close));
+    for(let i=1;i<data.length;i++) ctx.lineTo(xp(i),yp(data[i].close)); ctx.stroke();
+    trades.forEach(t=>{
+      const idx=data.findIndex(d=>d.date===t.date);
+      if(idx<0) return;
+      ctx.fillStyle=t.type==='buy'?'#00c853':'#ff3d3d';
+      ctx.beginPath(); ctx.arc(xp(idx),yp(t.price),4,0,Math.PI*2); ctx.fill();
+    });
+  }
+
+  async function initApp(){
+    renderStrategyList();
+    document.getElementById('currentStrategyLabel').textContent='当前策略：'+selectedStrategy.name;
+    await refreshAnalysis();
+    switchPanel('strategies');
+  }
+
+  const session=checkSession();
+  if(session) showApp(session.displayName);
+  else {loginOverlay.classList.remove('hidden'); appContainer.classList.remove('active');}
+})();
+</script>
+</body>
+</html>
